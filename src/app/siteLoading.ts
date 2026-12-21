@@ -52,13 +52,13 @@ export function prepareStartup(path: string, retry = false): ResourceWork {
   const route = normalizeRoute(path)
   const routes = allRoutes.includes(route) ? [route] : []
   const fonts = 'fonts:site'
+  const text = route === '/works' || route === '/contacts' ? 'Home Works Contacts Записаться' : 'Home Works Contacts'
   const result = work([
     ...imageWork(startupPlan(route), 0, retry, true), ...routes.map(item => codeTask(item, 0, retry)),
     { id: fonts, promise: resources.request(fonts, () => bounded(Promise.all([
-      document.fonts.load('400 16px Oswald', 'Home Works Contacts Портреты Проекты Бренды'),
-      document.fonts.load('700 16px Oswald', 'Home Works Contacts Портреты Проекты Бренды'),
-      document.fonts.load('400 16px "Font Awesome 5 Brands"', '\uf2c6\uf16d\uf189\uf167'),
-    ]).then(() => document.fonts.ready), fonts).then(() => undefined), 0, { retry }) },
+      document.fonts.load('400 16px Oswald', text),
+      document.fonts.load('700 16px Oswald', text),
+    ]), fonts).then(() => undefined), 0, { retry }) },
   ])
   startupIds = result.ids
   return result

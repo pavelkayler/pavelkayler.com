@@ -30,11 +30,12 @@ VISIBLE = """() => [...document.querySelectorAll('.react-route img')].filter(i =
 }).every(i=>i.complete && i.naturalWidth>0 && getComputedStyle(i).opacity==='1')"""
 
 class Server:
-    def __init__(self, hold_hero=False, fail_hero=False):
+    def __init__(self, hold_hero=False, fail_hero=False, hold_icons=False):
         self.requests = []
         self.hold_hero = hold_hero
         self.fail_hero = fail_hero
         self.release = threading.Event()
+        self.release_icons = threading.Event()
         self.hero_requested = threading.Event()
         hero = content('home')['cover']['slides'][0]['src']
         self.hero = re.sub(r'-\d+x\d+$', '', Path(hero).stem)
@@ -47,6 +48,8 @@ class Server:
             def do_GET(self):
                 path = urlsplit(self.path).path
                 owner.requests.append((time.monotonic(), path))
+                if hold_icons and 'fontawesome-' in path:
+                    owner.release_icons.wait(30)
                 candidate = re.sub(r'-\d+x\d+$', '', Path(path).stem)
                 if candidate == owner.hero:
                     owner.hero_requested.set()
@@ -63,7 +66,8 @@ class Server:
         self.thread.start()
         self.base = f'http://127.0.0.1:{self.server.server_port}'
     def close(self):
-        self.release.set(); self.server.shutdown(); self.server.server_close(); self.thread.join(timeout=2)
+        self.release.set(); self.release_icons.set()
+        self.server.shutdown(); self.server.server_close(); self.thread.join(timeout=2)
 
 async def ready(page):
     await page.wait_for_function("document.documentElement.dataset.siteLoadState === 'ready'", timeout=90000)
@@ -71,7 +75,7 @@ async def ready(page):
     await page.wait_for_function(VISIBLE)
 
 async def exercise(browser, name, mobile, output, base=None):
-    server = None if base else Server(hold_hero=True)
+    server = None if base else Server(hold_hero=True, hold_icons=True)
     base = base or server.base
     context = await browser.new_context(viewport={'width':414 if mobile else 1440,'height':896 if mobile else 1000},
         is_mobile=mobile, has_touch=mobile, device_scale_factor=2 if mobile else 1)
@@ -97,7 +101,14 @@ async def exercise(browser, name, mobile, output, base=None):
             await page.wait_for_timeout(2000)
             assert await page.locator('#site-loader').is_visible(), 'Critical hero did not hold initial loader'
             assert await page.locator('.native-home-slider img').count() == 1, 'All slides were mounted behind startup'
+            assert not any('/home-photo-' in url or '-category-card-' in url for _, _, url in requests), 'Offscreen photos competed with the hero'
             server.release.set()
+            await page.wait_for_function("document.documentElement.dataset.siteLoadState === 'ready'", timeout=10000)
+            server.release_icons.set()
+            heroes = [path for _, path in server.requests if server.hero in path]
+            assert len(heroes) == 1, f'Expected one responsive hero request: {heroes}'
+            assert not any('fontawesome-light-' in path for _, path in server.requests), 'Arrow downloaded the full icon font'
+            result['checks'].append('One cover request, no offscreen photos during startup, icons do not block entry')
             result['checks'].append('Held first hero keeps startup visible; other slider frames do not load behind it')
         await ready(page)
         result['ready_seconds_in_test'] = round(time.monotonic()-before, 3)

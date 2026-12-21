@@ -20,6 +20,9 @@ export function StructuredImage({ image, sizes, loading = 'lazy', fetchPriority 
   const phase = useSyncExternalStore(subscribeInitialPhase, getInitialPhase)
   const viewport = useSyncExternalStore(subscribeViewport, viewportSnapshot)
   const src = imageUrl({ ...image, sizes })
+  // Native lazy loading may fetch several screens ahead, even behind the loader.
+  // The final viewport check starts visible images, then entry restores native loading.
+  const deferred = phase === 'loading' && loading === 'lazy'
   const prepared = imageIsPrepared(src) && failedSrc !== src
   const shown = prepared || displayedSrc === src
   const reveal = () => {
@@ -39,17 +42,18 @@ export function StructuredImage({ image, sizes, loading = 'lazy', fetchPriority 
   }, [src, prepared])
   useLayoutEffect(() => {
     const element = containerRef.current
-    if (!element || loading === 'eager' || near) return
+    if (!element || deferred || loading === 'eager' || near) return
     // Unlocking the startup mask can turn BODY into the real mobile scrollport.
     return observeAhead(element, () => setNear(true))
-  }, [loading, near, phase, viewport])
+  }, [loading, near, deferred, viewport])
   return (
     <div ref={containerRef} className={`lazy-image js-lazy-image${shown ? ' is-loaded is-prepared' : ''}`}
       data-role="lazy-image" data-width={image.width} data-height={image.height} data-aspect={image.aspect}
       data-ahead={near ? 'ready' : undefined} data-image-error={failedSrc === src ? 'true' : undefined}>
       <div className="placeholder" aria-hidden="true"
         style={{ backgroundColor: image.placeholderColor, aspectRatio: `${image.placeholderWidth} / ${image.placeholderHeight}` }} />
-      <img ref={imageRef} alt={image.alt} src={src} sizes={sizes} width={image.width} height={image.height}
+      <img ref={imageRef} alt={image.alt} src={deferred ? undefined : src} data-deferred-src={deferred ? src : undefined}
+        sizes={sizes} width={image.width} height={image.height}
         loading={shown || near ? 'eager' : loading} decoding="async" fetchPriority={fetchPriority} onLoad={reveal}
         onError={() => { setFailedSrc(src); setDisplayedSrc('') }} />
     </div>
