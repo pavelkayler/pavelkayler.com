@@ -4,6 +4,11 @@
   animation: none !important;
 }
 
+/* The inline arrow replaces the theme's only first-screen use of the 425 KB icon font. */
+.is-home-route .cover .cover-down-arrow::before {
+  content: none !important;
+}
+
 .route-transition-shield {
   position: fixed;
   inset: 0;

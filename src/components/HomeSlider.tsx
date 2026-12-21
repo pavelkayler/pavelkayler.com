@@ -70,7 +70,11 @@ export function HomeSlider({ cover }: { cover: HomeContent['cover'] }) {
           </div>
         </div>
         <div className="cover-aside">
-          <button className="cover-down-arrow js-cover-down-arrow" type="button" onClick={scrollDown} aria-label="Прокрутить вниз" />
+          <button className="cover-down-arrow js-cover-down-arrow" type="button" onClick={scrollDown} aria-label="Прокрутить вниз">
+            <svg width="0.75em" height="1em" viewBox="0 0 14 18" aria-hidden="true">
+              <path d="M7 1v16m-6-6 6 6 6-6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>

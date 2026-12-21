@@ -10,12 +10,14 @@ export function firstScreenImages() {
 }
 const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 export async function decodeRenderedPage(_signal?: AbortSignal, retry = false) {
-  await document.fonts.ready
+  // Startup already waits for the text faces. Icons can finish independently.
   await frames()
   const images = firstScreenImages()
   await Promise.all(images.map(async image => {
     image.loading = 'eager'
-    if (retry && image.complete && !image.naturalWidth) {
+    if (image.dataset.deferredSrc && image.getAttribute('src') !== image.dataset.deferredSrc) {
+      image.src = image.dataset.deferredSrc
+    } else if (retry && image.complete && !image.naturalWidth) {
       const src = image.src
       image.removeAttribute('src')
       image.src = src

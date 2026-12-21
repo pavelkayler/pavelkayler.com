@@ -8,7 +8,7 @@ export const homeContent: Types.HomeContent = {
     "slides": [
       {
         "src": "__BASE__media/images/home/hero-slide-01-1280x720.png",
-        "srcSet": "__BASE__media/images/home/hero-slide-01-640x360.png 600w, __BASE__media/images/home/hero-slide-01-1280x720.png 1240w, __BASE__media/images/home/hero-slide-01-1920x1080.png 1880w",
+        "srcSet": "__BASE__media/images/home/hero-slide-01-640x360.png 640w, __BASE__media/images/home/hero-slide-01-1280x720.png 1280w, __BASE__media/images/home/hero-slide-01-1920x1080.png 1920w",
         "alt": "Pavel Kayler | Photographer",
         "width": 1920,
         "height": 1080,

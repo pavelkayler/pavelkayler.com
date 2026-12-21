@@ -1,16 +1,18 @@
 # Current first-screen startup, then native lazy loading
 
-The startup screen waits only for the route the visitor actually opened: its logo,
-first-screen image set, route module and interface fonts. It no longer makes entry
-depend on Home, Works or Contacts when they are not the current route, and PhotoSwipe
-is not a startup dependency. Direct album entry primes its cover plus the first row;
-a final DOM check promotes and decodes any additional image that is actually visible
-before the startup mask disappears. Retry and explicit partial entry still handle
+The startup screen waits for the current route's code, first-screen images and
+Oswald text faces. The Home HTML shell preloads the responsive first slide before
+React starts. The down arrow is inline SVG, and social icon fonts can finish after
+entry. Covered albums prime the poster and Brands primes its first row. A final DOM
+check promotes and decodes any additional visible images before the startup mask
+disappears. Retry and explicit partial entry still handle
 genuine first-screen errors; the timer does not silently report failed resources as
 ready.
 
-Each normal image keeps its responsive variants and native loading=lazy unless it is
-an entry/priority image. The responsive selector uses the real pixel width encoded in
+During startup, lazy images hold their URL in data-deferred-src so the browser's
+lookahead cannot compete with the cover. The viewport check assigns visible URLs,
+then React enables native lazy loading and lookahead for the rest on entry.
+The responsive selector uses the real pixel width encoded in
 maintained filenames (for example 640x912) instead of the old Wfolio layout descriptors
 (600w/1240w/1880w), preventing unnecessary jumps to the next, much larger variant.
 One shared IntersectionObserver per actual scroll container promotes images to eager
@@ -19,8 +21,9 @@ screen plus the next two). Root margins update on resize. No scroll handler scan
 gallery. The browser may request a native-lazy image earlier; the observer is not a
 strict network boundary or a promise that an arbitrary jump to the very end is instant.
 
-After entry, only the first screens of other sections may warm at low priority (two
-speculative queue slots). Save-Data/2G disables this optional speculation. There is no
+After entry, only route code warms automatically for other sections (two speculative
+queue slots). Hover, focus or pointer-down can request a destination's first screen.
+Save-Data/2G disables automatic speculation. There is no
 automatic full-album background download. The slider prepares only its next slide and
 keeps the current slide if the next cannot be fetched. Full viewer images are requested
 on opening, with PhotoSwipe's small neighbor preload. Video covers display a poster

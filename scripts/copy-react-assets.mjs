@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from 'cheerio'
+import { homeContent } from '../src/content/pages/home.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(ROOT, 'dist')
@@ -162,6 +163,15 @@ function renderSeoShell(shell, page) {
   $('body').attr('class', page.bodyClass)
   $('title').text(page.title)
   setCanonical($, canonical)
+
+  if (page.path === '/') {
+    // Let the HTML scanner start the same responsive cover before React runs.
+    // The production WebP pass rewrites these URLs together with the JS bundle.
+    const base = (process.env.VITE_BASE_PATH || '/').replace(/\/?$/, '/')
+    $('<link rel="preload" as="image" imagesizes="100vw" fetchpriority="high">')
+      .attr('imagesrcset', homeContent.cover.slides[0].srcSet.replaceAll('__BASE__', base))
+      .insertAfter('meta[name="viewport"]')
+  }
 
   setMeta($, 'name', 'description', page.description)
   setMeta($, 'name', 'robots', ROBOTS)
