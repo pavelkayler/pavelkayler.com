@@ -11,6 +11,7 @@ export const MAIN_IMAGE_SIZES = '(max-width: 768px) 100vw, 33vw'
 // Allow for column gutters. Target 320px for the ~337px desktop tiles so
 // a 2x display can use 640px previews instead of jumping to 1280px.
 export const GALLERY_IMAGE_SIZES = '(max-width: 768px) 46vw, (max-width: 1024px) 31vw, 320px'
+export const GALLERY_MAX_DPR = 2
 export const RELATED_IMAGE_SIZES = '(max-width: 768px) 100vw, 50vw'
 export const albums = { '/portraits': portraits, '/projects': projects, '/brands': brands }
 export const allRoutes = ['/', '/works', '/contacts', ...Object.keys(albums)]
@@ -30,7 +31,9 @@ export function screenPlan(path: string): ImageSpec[] {
   if (album.cover?.poster) return [{ src: album.cover.poster }]
 
   // Uncovered albums (Brands) start directly with the gallery, so prime its first row.
-  return album.photos.slice(0, 3).map(photo => ({ ...photo.image, sizes: GALLERY_IMAGE_SIZES }))
+  return album.photos.slice(0, 3).map(photo => ({
+    ...photo.image, sizes: GALLERY_IMAGE_SIZES, maxDpr: GALLERY_MAX_DPR,
+  }))
 }
 export function startupPlan(path: string): ImageSpec[] {
   // Initial entry depends only on assets that can actually appear in the first viewport.

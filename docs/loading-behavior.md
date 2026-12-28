@@ -21,6 +21,10 @@ One shared IntersectionObserver per scroll container promotes images to eager
 within two container heights below the viewport. Root margins update on resize.
 The photo wrappers reserve their column width and aspect ratio before download.
 Desktop gallery tiles target 320 CSS pixels so 2x displays use the 640px previews.
+Portraits, Projects and Brands each load a separate stylesheet with small WebP
+backgrounds for every tile. A fast jump shows those previews while the requested
+rows decode. Grid selection caps pixel density at 2x and includes a 400px WebP
+variant for narrow columns. The lightbox still starts at 640px or larger.
 
 On Home, the feed picks the smallest file covering the CSS column width, even on
 high-density screens. The cover and PhotoSwipe still use the full responsive set.
@@ -28,14 +32,14 @@ The production Home document includes small WebP backgrounds for all eight photo
 placeholders. They remain visible until the corresponding preview decodes.
 The slider stops scheduling new slides when less than half the cover is visible.
 
-After entry, only route code warms automatically for other sections (two speculative
+After entry, only routes without album backgrounds warm automatically (two speculative
 queue slots). Hover, focus or pointer-down can request a destination's first screen.
 Save-Data/2G disables automatic speculation. There is no
 automatic full-album background download. The slider prepares only its next slide and
 keeps the current slide if the next cannot be fetched. PhotoSwipe selects a source
 for the displayed width and updates it on zoom. The largest image remains available
 via the link without a separate full-size fetch on every click. Video covers display a poster
-immediately and use native muted inline playback only when near the screen after startup.
+immediately and use native muted inline playback only while on screen after startup.
 Reduced motion keeps the poster.
 
 Production media processing leaves tracked source photographs untouched. JPEGs above

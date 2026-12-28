@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AlbumCover as AlbumCoverData } from '../content/types'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { resolveAsset } from '../app/imageResources'
-import { observeAhead } from '../app/aheadLoading'
 import { getInitialPhase, subscribeInitialPhase } from '../app/siteLoading'
 import { LogoSpacer } from './LogoSpacer'
 
@@ -22,7 +21,10 @@ export function AlbumCover({ cover }: { cover: AlbumCoverData }) {
   useEffect(() => {
     if (!hostRef.current) return
     if (!('IntersectionObserver' in window)) { setNear(true); return }
-    return observeAhead(hostRef.current, () => setNear(true))
+    // Cancel pending playback when a quick scroll takes the cover off screen.
+    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting))
+    observer.observe(hostRef.current)
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {

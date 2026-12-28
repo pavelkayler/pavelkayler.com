@@ -1,4 +1,4 @@
-import { allRoutes } from '../content/loading-plan'
+import { albums, allRoutes } from '../content/loading-plan'
 import { getInitialPhase, prepareCode, prepareScreen } from './siteLoading'
 import { resources } from './imageResources'
 
@@ -19,6 +19,9 @@ export function scheduleSiteWarmup(path: string) {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
   if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '')) return
   window.setTimeout(() => {
-    for (const route of allRoutes) if (route !== path) prepareCode(route, 40)
+    // Album chunks also load their photo placeholders. Wait for navigation intent.
+    for (const route of allRoutes) {
+      if (route !== path && !(route in albums)) prepareCode(route, 40)
+    }
   }, 1800)
 }

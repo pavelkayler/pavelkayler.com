@@ -1,0 +1,4 @@
+/* The production build adds the individual photo backgrounds here. */
+.js-gallery-link[href*="/projects-photo-"] .placeholder {
+  background-size: cover;
+}
