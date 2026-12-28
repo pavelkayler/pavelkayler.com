@@ -111,6 +111,12 @@ async def exercise(browser, name, mobile, output, base=None):
             result['checks'].append('One cover request, no offscreen photos during startup, icons do not block entry')
             result['checks'].append('Held first hero keeps startup visible; other slider frames do not load behind it')
         await ready(page)
+        current = await page.locator('.native-home-slider img').first.evaluate('img => img.currentSrc')
+        assert ('/home/phone/' in current) == mobile, current
+        assert not any('fontawesome-' in url for _,_,url in requests), 'Unexpected full icon font'
+        glyphs = await page.locator('.social-links i').evaluate_all("""icons =>
+          icons.map(icon => getComputedStyle(icon, '::before').content)""")
+        assert len(set(glyphs)) == 4 and 'none' not in glyphs, glyphs
         assert await page.locator('.native-home-slider img').first.evaluate("""img => {
             const cover = img.closest('.cover').getBoundingClientRect()
             const rect = img.getBoundingClientRect()
@@ -316,6 +322,49 @@ async def home_scroll(browser, base, output):
         if server: server.close()
     return result
 
+async def phone_covers(browser, base, output):
+    """Verify high-density phone assets, rotation and the mobile video on cold entry."""
+    server = None if base else Server()
+    base = base or server.base
+    context = await browser.new_context(viewport={'width':430, 'height':932},
+                                        is_mobile=True, has_touch=True, device_scale_factor=3)
+    page = await context.new_page()
+    cdp = await context.new_cdp_session(page)
+    await cdp.send('Network.enable')
+    await cdp.send('Network.emulateNetworkConditions', {
+        'offline':False, 'latency':120, 'downloadThroughput':500000, 'uploadThroughput':125000,
+    })
+    requests = []
+    page.on('request', lambda request: requests.append(request.url))
+    result = {'name':'phone-covers-4mbps', 'passed':False}
+    try:
+        await page.goto(base+'/', wait_until='commit')
+        await ready(page)
+        result['visible_ms'] = await page.evaluate('Math.round(performance.now())')
+        heroes = [url for url in requests if 'hero-slide-01-' in url]
+        assert len(heroes) == 1 and '/home/phone/' in heroes[0], heroes
+        assert await page.locator('.native-home-slider img').first.evaluate(
+            'img => img.naturalHeight === 1080'), 'Phone lost resolution'
+        await page.screenshot(path=str(output/'phone-first-frame.png'), scale='css')
+        await page.set_viewport_size({'width':932, 'height':430})
+        await page.wait_for_function("""() => {
+          const i=document.querySelector('.native-home-slider img')
+          return i?.currentSrc.includes('/home/hero-slide-01-') && i.naturalWidth===1920
+        }""")
+        await page.set_viewport_size({'width':430, 'height':932})
+        await page.goto(base+'/projects/', wait_until='commit')
+        await ready(page)
+        await page.wait_for_function("""() =>
+          document.querySelector('.cover video')?.currentSrc.includes('/video/mobile/projects-cover.mp4')
+        """)
+        assert not any('/video/projects-cover.mp4' in url for url in requests), requests
+        result['passed'] = True
+    finally:
+        await context.close()
+        if server: server.close()
+    return result
+
+
 async def timing(browser, base, output):
     server=None if base else Server()
     context=await browser.new_context(viewport={'width':1440,'height':1000})
@@ -355,6 +404,7 @@ async def main():
                         result=await recovery(browser,output); results.append(result); print(json.dumps(result),flush=True)
                     result=await timing(browser,args.base.rstrip('/') if args.base else None,output); results.append(result); print(json.dumps(result),flush=True)
                     result=await home_scroll(browser,args.base.rstrip('/') if args.base else None,output); results.append(result); print(json.dumps(result),flush=True)
+                    result=await phone_covers(browser,args.base.rstrip('/') if args.base else None,output); results.append(result); print(json.dumps(result),flush=True)
             finally: await browser.close()
     if not all(r.get('passed') for r in results): raise SystemExit(1)
 

@@ -50,6 +50,24 @@ via the link without a separate full-size fetch on every click. Video covers dis
 immediately and use native muted inline playback only while on screen after startup.
 Reduced motion keeps the poster.
 
+The initial loader fades out over 100ms after the same resource and decode checks.
+Each HTML shell preloads Oswald Latin 400/700. Works and Contacts also preload
+Cyrillic. Direct album entries request the route module, shared gallery code,
+route stylesheet and matching poster or first Brands row early. The four social
+icons are embedded in portfolio-layout.css. To rebuild the subset from the bundled
+Brands font, use FontTools with Brotli and encode the resulting WOFF2 as base64:
+
+```sh
+python -m fontTools.subset assets/fonts/font-awesome/fontawesome-brands-400.woff2 --unicodes=U+F16D,U+F2C6,U+F189,U+F167 --flavor=woff2 --output-file=icons.woff2
+```
+
+For portrait viewports up to 768px wide with a width/height ratio at most 3/5,
+the phone-covers manifest maps each selected Home slide to a centered WebP crop.
+It preserves the full source height and leaves extra width for object-fit.
+The original wide variant stays available on rotation. The Projects cover has
+a separate 720p mobile encode at up to 768px. On Save-Data or 2G connections,
+the first slide and posters stay still until a tap on the cover.
+
 Production media processing leaves tracked source photographs untouched. JPEGs above
 512 KiB are re-encoded progressively at quality 89 when that saves at least five percent.
 The build encodes WebP at quality 80 from the original 640px and 1280px previews,
