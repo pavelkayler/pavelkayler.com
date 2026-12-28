@@ -8,10 +8,11 @@ export { resolveAsset } from '../app/imageResources'
 interface Props {
   image: StructuredImageData
   sizes: string
+  maxDpr?: number
   loading?: 'eager' | 'lazy'
   fetchPriority?: 'high' | 'low' | 'auto'
 }
-export function StructuredImage({ image, sizes, loading = 'lazy', fetchPriority = 'auto' }: Props) {
+export function StructuredImage({ image, sizes, maxDpr, loading = 'lazy', fetchPriority = 'auto' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const [displayedSrc, setDisplayedSrc] = useState('')
@@ -19,7 +20,7 @@ export function StructuredImage({ image, sizes, loading = 'lazy', fetchPriority 
   const [failedSrc, setFailedSrc] = useState('')
   const phase = useSyncExternalStore(subscribeInitialPhase, getInitialPhase)
   const viewport = useSyncExternalStore(subscribeViewport, viewportSnapshot)
-  const src = imageUrl({ ...image, sizes })
+  const src = imageUrl({ ...image, sizes, maxDpr })
   // Keep distant URLs out of the browser's own lookahead while Masonry adds
   // rows. The startup viewport check can still promote any visible image.
   const deferred = loading === 'lazy' && !near &&

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getInitialPhase, subscribeInitialPhase } from '../app/siteLoading'
 import { imageUrl, requestImage, subscribeViewport, viewportSnapshot } from '../app/imageResources'
 import type { HomeContent } from '../content/types'
@@ -9,12 +9,24 @@ import { StructuredImage } from './StructuredImage'
 
 export function HomeSlider({ cover }: { cover: HomeContent['cover'] }) {
   const [active, setActive] = useState(0)
+  const coverRef = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(true)
   const [warmed, setWarmed] = useState(() => new Set([0]))
   const reducedMotion = usePrefersReducedMotion()
   const phase = useSyncExternalStore(subscribeInitialPhase, getInitialPhase)
   const viewport = useSyncExternalStore(subscribeViewport, viewportSnapshot)
   useEffect(() => {
-    if (phase === 'loading' || reducedMotion || cover.slides.length < 2) return
+    // Stop competing for bandwidth with the feed once the visitor scrolls past the cover.
+    if (!coverRef.current || typeof IntersectionObserver === 'undefined') return
+    const threshold = 0.5
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.intersectionRatio >= threshold)
+    }, { threshold })
+    observer.observe(coverRef.current)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!inView || phase === 'loading' || reducedMotion || cover.slides.length < 2) return
     let cancelled = false
     const next = (active + 1) % cover.slides.length
     let pending: Promise<boolean> | null = null
@@ -42,12 +54,12 @@ export function HomeSlider({ cover }: { cover: HomeContent['cover'] }) {
       window.clearTimeout(warmTimer)
       window.clearTimeout(advanceTimer)
     }
-  }, [active, cover.delay, cover.slides, reducedMotion, phase, viewport])
+  }, [active, cover.delay, cover.slides, reducedMotion, phase, viewport, inView])
   const scrollDown = () => document.getElementById('home-main')?.scrollIntoView({
     behavior: reducedMotion ? 'auto' : 'smooth', block: 'start',
   })
   return (
-    <div className="cover -center js-cover -fullscreen">
+    <div ref={coverRef} className="cover -center js-cover -fullscreen">
       <div className="slider js-slider -overlay native-home-slider" data-delay={cover.delay} data-mode="fill">
         <div className="slider-viewport js-slider-viewport"><div className="slides js-slides">
           {cover.slides.map((slide, index) => (
