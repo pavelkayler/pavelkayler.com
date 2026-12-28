@@ -11,31 +11,32 @@ ready.
 
 During startup, lazy images hold their URL in data-deferred-src so the browser's
 lookahead cannot compete with the cover. The viewport check assigns visible URLs,
-then React enables native lazy loading and lookahead for the rest on entry.
+then React waits for the lookahead observer before assigning the remaining URLs.
+Browsers without IntersectionObserver fall back to native lazy loading.
 The responsive selector uses the real pixel width encoded in
 maintained filenames (for example 640x912) instead of the old Wfolio layout descriptors
 (600w/1240w/1880w), preventing unnecessary jumps to the next, much larger variant.
-One shared IntersectionObserver per actual scroll container promotes images to eager
-within two container heights below the viewport: three screens in total (the current
-screen plus the next two). Root margins update on resize. No scroll handler scans the
-gallery. The browser may request a native-lazy image earlier; the observer is not a
-strict network boundary or a promise that an arbitrary jump to the very end is instant.
+One shared IntersectionObserver per scroll container promotes images to eager
+within two container heights below the viewport. Root margins update on resize.
+The photo wrappers reserve their column width and aspect ratio before download.
+Desktop gallery tiles target 320 CSS pixels so 2x displays use the 640px previews.
 
 After entry, only route code warms automatically for other sections (two speculative
 queue slots). Hover, focus or pointer-down can request a destination's first screen.
 Save-Data/2G disables automatic speculation. There is no
 automatic full-album background download. The slider prepares only its next slide and
-keeps the current slide if the next cannot be fetched. Full viewer images are requested
-on opening, with PhotoSwipe's small neighbor preload. Video covers display a poster
+keeps the current slide if the next cannot be fetched. PhotoSwipe selects a source
+for the displayed width and updates it on zoom. The largest image remains available
+via the link without a separate full-size fetch on every click. Video covers display a poster
 immediately and use native muted inline playback only when near the screen after startup.
 Reduced motion keeps the poster.
 
 Production media processing leaves tracked source photographs untouched. JPEGs above
 512 KiB are re-encoded progressively at quality 89 when that saves at least five percent.
-The photographic PNG used by the first Home slide is additionally converted to WebP in
-the production artifact, and generated bundle references are switched to the smaller
-WebP variants only when conversion reduces bytes. Original PNGs remain in the artifact
-as a conservative fallback/source copy.
+The build encodes WebP at quality 80 from the original 640px and 1280px previews,
+slider images, posters, cards and contact portraits. When this saves at least five
+percent compared with the production file, HTML and bundle references switch together.
+Manifest files remain available at their original URLs.
 
 The preload cache holds at most 32 image handles, not all source/zoom media. Layouts,
 routing and portable CSS fades are unchanged. There is no route overlay for already

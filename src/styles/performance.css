@@ -26,9 +26,13 @@
   to { opacity: 0; visibility: hidden; }
 }
 
-/* The placeholder is a flat colour; a full-resolution canvas provides no visual
-   benefit and can allocate a very large backing surface. Aspect ratio comes from
-   the inline style generated from the maintained image dimensions. */
+/* Without an intrinsic canvas the theme's inline-block shrinks to zero.
+   Reserve the column width and let the placeholder set the aspect ratio. */
+.react-route .picture-section .lazy-image {
+  display: block;
+  width: 100%;
+}
+
 .react-route .lazy-image > .placeholder {
   display: block;
   width: 100%;

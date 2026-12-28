@@ -55,7 +55,9 @@ export function HomePage() {
                           <StructuredImage
                             image={column.image}
                             loading="lazy"
-                            sizes={row.columns.length > 1 ? '(max-width: 768px) 100vw, 50vw' : '100vw'}
+                            sizes={row.columns.length > 1
+                              ? '(max-width: 768px) 100vw, (max-width: 1100px) 50vw, 530px'
+                              : '(max-width: 1100px) 100vw, 1100px'}
                           />
                         </a>
                       </section>

@@ -8,7 +8,9 @@ import { siteLogo } from './site'
 import type { ImageSpec } from '../app/imageResources'
 
 export const MAIN_IMAGE_SIZES = '(max-width: 768px) 100vw, 33vw'
-export const GALLERY_IMAGE_SIZES = '(max-width: 768px) 50vw, 33vw'
+// Allow for column gutters. Target 320px for the ~337px desktop tiles so
+// a 2x display can use 640px previews instead of jumping to 1280px.
+export const GALLERY_IMAGE_SIZES = '(max-width: 768px) 46vw, (max-width: 1024px) 31vw, 320px'
 export const RELATED_IMAGE_SIZES = '(max-width: 768px) 100vw, 50vw'
 export const albums = { '/portraits': portraits, '/projects': projects, '/brands': brands }
 export const allRoutes = ['/', '/works', '/contacts', ...Object.keys(albums)]

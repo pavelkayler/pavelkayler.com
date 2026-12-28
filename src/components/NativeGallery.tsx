@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { requestImage } from '../app/imageResources'
+import { imageCandidates } from '../app/imageResources'
+import { GALLERY_IMAGE_SIZES } from '../content/loading-plan'
 import Masonry from 'masonry-layout'
 import type { GalleryPhoto } from '../content/types'
 import { resolveAsset, StructuredImage } from './StructuredImage'
@@ -22,6 +23,15 @@ type IdleWindow = Window & typeof globalThis & {
 
 const INITIAL_ITEMS = 12
 const BATCH_ITEMS = 12
+
+// PhotoSwipe updates sizes on zoom. Some albums have a larger file available
+// only via fullscreenSrc, others already include it among the grid candidates.
+function viewerSrcSet(photo: GalleryPhoto) {
+  const variants = imageCandidates(photo.image)
+    .filter(candidate => candidate.width < photo.fullscreenWidth)
+  variants.push({ url: resolveAsset(photo.fullscreenSrc), width: photo.fullscreenWidth })
+  return variants.map(({ url, width }) => `${url} ${width}w`).join(', ')
+}
 
 export function NativeGallery({ photos, prioritizeFirst = true }: Props) {
   const galleryRef = useRef<HTMLDivElement>(null)
@@ -133,7 +143,6 @@ export function NativeGallery({ photos, prioritizeFirst = true }: Props) {
       const anchor = target.closest('a.js-gallery-link')
       if (!(anchor instanceof HTMLAnchorElement) || !gallery.contains(anchor)) return
 
-      void requestImage(anchor.href, 0).catch(() => undefined)
       if (lightbox) return
       event.preventDefault()
       event.stopPropagation()
@@ -180,13 +189,14 @@ export function NativeGallery({ photos, prioritizeFirst = true }: Props) {
             <a
               className="link js-gallery-link"
               href={resolveAsset(photo.fullscreenSrc)}
+              data-pswp-srcset={viewerSrcSet(photo)}
               data-pswp-width={photo.fullscreenWidth}
               data-pswp-height={photo.fullscreenHeight}
               data-gallery-piece-id={photo.id.replace(/^piece-/, '')}
             >
               <StructuredImage
                 image={photo.image}
-                sizes="(max-width: 768px) 50vw, 33vw"
+                sizes={GALLERY_IMAGE_SIZES}
                 loading={prioritizeFirst && index < 2 ? 'eager' : 'lazy'}
                 fetchPriority={prioritizeFirst && index === 0 ? 'high' : 'auto'}
               />
