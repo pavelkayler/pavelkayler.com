@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { imageCandidates } from '../app/imageResources'
-import { GALLERY_IMAGE_SIZES } from '../content/loading-plan'
+import { GALLERY_IMAGE_SIZES, GALLERY_MAX_DPR } from '../content/loading-plan'
 import Masonry from 'masonry-layout'
 import type { GalleryPhoto } from '../content/types'
 import { resolveAsset, StructuredImage } from './StructuredImage'
@@ -28,7 +28,7 @@ const BATCH_ITEMS = 12
 // only via fullscreenSrc, others already include it among the grid candidates.
 function viewerSrcSet(photo: GalleryPhoto) {
   const variants = imageCandidates(photo.image)
-    .filter(candidate => candidate.width < photo.fullscreenWidth)
+    .filter(candidate => candidate.width >= 640 && candidate.width < photo.fullscreenWidth)
   variants.push({ url: resolveAsset(photo.fullscreenSrc), width: photo.fullscreenWidth })
   return variants.map(({ url, width }) => `${url} ${width}w`).join(', ')
 }
@@ -197,6 +197,7 @@ export function NativeGallery({ photos, prioritizeFirst = true }: Props) {
               <StructuredImage
                 image={photo.image}
                 sizes={GALLERY_IMAGE_SIZES}
+                maxDpr={GALLERY_MAX_DPR}
                 loading={prioritizeFirst && index < 2 ? 'eager' : 'lazy'}
                 fetchPriority={prioritizeFirst && index === 0 ? 'high' : 'auto'}
               />

@@ -136,6 +136,8 @@ async def exercise(browser, name, mobile, output, base=None):
             return rect.width > 100 && rect.height > 50
         })"""), 'Collapsed photo placeholders would pull the whole homepage into the viewport'
         assert not any('/home-photo-08-' in url for _,_,url in requests), 'Distant homepage photo loaded before scroll'
+        assert not any(url.endswith(('PortraitsPage.css', 'ProjectsPage.css', 'BrandsPage.css'))
+                       for _,_,url in requests), 'Home downloaded album placeholders without intent'
         result['checks'].append('Home photos reserve space and the last photo stays deferred')
         portrait_tail = re.search(r'(portraits-photo-\d+)', content('portraits')['photos'][-1]['image']['src'])[1]
         assert not any(portrait_tail in url for _,_,url in requests), 'Offscreen album tail was speculatively downloaded'
@@ -165,6 +167,12 @@ async def exercise(browser, name, mobile, output, base=None):
               return gallery && Number(gallery.dataset.mountedCount) === expected;
             }""", arg=count, timeout=10000)
             assert await page.locator('.album-masonry .piece img').count() == count
+            # A jump to a distant row must have a real preview before its img has a URL.
+            previews = await gallery.locator('.placeholder').evaluate_all("""nodes => {
+              const urls = nodes.map(node => getComputedStyle(node).backgroundImage);
+              return new Set(urls.filter(url => url.includes('data:image/webp'))).size;
+            }""")
+            assert previews == count, f'{route}: {previews}/{count} unique gallery previews'
             result.setdefault('progressive_mount', []).append({'route':route,'initial':initial_count,'total':count})
             if route == 'portraits':
                 assert await page.locator('.album-masonry .piece img').last.get_attribute('loading') == 'lazy'
@@ -201,7 +209,7 @@ async def exercise(browser, name, mobile, output, base=None):
             await last.scroll_into_view_if_needed()
             await page.wait_for_function(VISIBLE)
             await last.evaluate('(i)=>i.decode()')
-            assert await last.evaluate('(i)=>i.naturalWidth>0 && i.loading==="eager"')
+            assert await last.evaluate('(i)=>i.naturalWidth===400 && i.loading==="eager"')
             await page.screenshot(path=str(output/f'{name}-{route}-last.png'), animations='disabled')
             await page.locator('a.js-gallery-link').last.click()
             await page.wait_for_function('window.pswp?.opener?.isOpen === true')

@@ -153,6 +153,13 @@ def optimize_previews() -> None:
     )
 
 
+def placeholder(image: Image.Image, bounds: tuple[int, int], quality: int) -> str:
+    image.thumbnail(bounds, Image.Resampling.LANCZOS)
+    data = BytesIO()
+    image.save(data, format="WEBP", quality=quality)
+    return b64encode(data.getvalue()).decode("ascii")
+
+
 def inline_home_placeholders() -> None:
     # Keep the tiny first paint of each photo in the Home document. It can
     # appear on a jump to any row without a network request or an extra <img>.
@@ -162,11 +169,7 @@ def inline_home_placeholders() -> None:
         if not stem:
             continue
         with Image.open(path.relative_to(DIST)) as source:
-            image = ImageOps.exif_transpose(source)
-            image.thumbnail((144, 216), Image.Resampling.LANCZOS)
-            data = BytesIO()
-            image.save(data, format="WEBP", quality=55)
-        encoded = b64encode(data.getvalue()).decode("ascii")
+            encoded = placeholder(ImageOps.exif_transpose(source), (144, 216), 55)
         rules.append(
             f'.home-gallery-link[href*="/{stem[1]}-"] .placeholder'
             f'{{background-image:url(data:image/webp;base64,{encoded});background-size:cover}}'
@@ -176,6 +179,44 @@ def inline_home_placeholders() -> None:
     style = '<style id="home-placeholders">' + "".join(rules) + "</style>"
     index.write_text(html.replace("</head>", style + "</head>", 1), "utf-8")
     print(f"Inlined {len(rules)} Home placeholders ({len(style)} HTML bytes).")
+
+
+def optimize_albums() -> None:
+    # Each lazy route imports its own CSS, so the first frame of any row is
+    # available on entry without fetching the other albums or individual tiles.
+    replacements = {}
+    for album in ("portraits", "projects", "brands"):
+        stylesheet, = (DIST / "_app").glob(f"*/{album.capitalize()}Page.css")
+        rules = []
+        for path in sorted(ROOT.glob(f"{album}/{album}-photo-*-640x*.jpg")):
+            stem = path.stem.rsplit("-", 1)[0]
+            with Image.open(path.relative_to(DIST)) as source:
+                image = ImageOps.exif_transpose(source)
+                width, height = 400, round(400 * image.height / image.width)
+                small = path.with_name(f"{stem}-{width}x{height}.webp")
+                grid = image.resize((width, height), Image.Resampling.LANCZOS)
+                grid.save(small, format="WEBP", quality=77,
+                          icc_profile=source.info.get("icc_profile", b""))
+                encoded = placeholder(image, (96, 180), 50)
+            rules.append(
+                f'.js-gallery-link[href*="/{stem}-"] .placeholder'
+                f'{{background-image:url(data:image/webp;base64,{encoded})}}'
+            )
+            # The original 640px candidates use the imported 600w descriptor.
+            preview = path.with_suffix(".webp")
+            if not preview.exists():
+                preview = path
+            current = f"__BASE__{preview.relative_to(DIST).as_posix()} 600w"
+            replacements[current] = f"__BASE__{small.relative_to(DIST).as_posix()} {width}w, {current}"
+        css = "".join(rules)
+        with stylesheet.open("a", encoding="utf-8") as handle:
+            handle.write(css)
+        print(f"Added {len(rules)} {album} grid previews and placeholders ({len(css)} CSS bytes).")
+
+    hits = replace_production_references(replacements)
+    missing = [source for source, count in hits.items() if not count]
+    if missing:
+        raise SystemExit(f"Missing gallery srcset entries: {', '.join(missing)}")
 
 
 def main() -> None:
@@ -229,6 +270,7 @@ def main() -> None:
 
     optimize_previews()
     inline_home_placeholders()
+    optimize_albums()
 
 
 if __name__ == "__main__":
