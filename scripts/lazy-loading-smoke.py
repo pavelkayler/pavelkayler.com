@@ -258,6 +258,40 @@ async def recovery(browser, output):
         await context.close(); server.close()
     return result
 
+async def home_scroll(browser, base, output):
+    """Jump below the cover on a cold phone before the next slide can start."""
+    server = None if base else Server()
+    context = await browser.new_context(viewport={'width':390, 'height':844},
+                                        is_mobile=True, has_touch=True, device_scale_factor=3)
+    page = await context.new_page()
+    cdp = await context.new_cdp_session(page)
+    await cdp.send('Network.enable')
+    await cdp.send('Network.emulateNetworkConditions', {
+        'offline':False, 'latency':120, 'downloadThroughput':500000, 'uploadThroughput':125000,
+    })
+    result = {'name':'home-scroll-4mbps', 'passed':False}
+    try:
+        await page.goto((base or server.base)+'/', wait_until='commit')
+        await ready(page)
+        start = time.monotonic()
+        await page.locator('.home-gallery-link').first.evaluate(
+            "a => a.scrollIntoView({block:'start',behavior:'instant'})")
+        await page.wait_for_function(VISIBLE)
+        result['visible_wait_ms'] = round((time.monotonic() - start) * 1000)
+        photos = page.locator('.home-gallery-link img')
+        pair = await photos.evaluate_all("""imgs => imgs.slice(0,2).map(img => ({
+          width: img.naturalWidth, priority: img.getAttribute('fetchpriority'),
+          preview: getComputedStyle(img.previousElementSibling).backgroundImage.includes('data:image/webp')
+        }))""")
+        assert len(pair) == 2 and all(0 < i['width'] <= 640 and i['priority'] == 'high'
+                                      and i['preview'] for i in pair), pair
+        await page.screenshot(path=str(output/'home-scroll-4mbps.png'), scale='css')
+        result['passed'] = True
+    finally:
+        await context.close()
+        if server: server.close()
+    return result
+
 async def timing(browser, base, output):
     server=None if base else Server()
     context=await browser.new_context(viewport={'width':1440,'height':1000})
@@ -296,6 +330,7 @@ async def main():
                     if not args.base:
                         result=await recovery(browser,output); results.append(result); print(json.dumps(result),flush=True)
                     result=await timing(browser,args.base.rstrip('/') if args.base else None,output); results.append(result); print(json.dumps(result),flush=True)
+                    result=await home_scroll(browser,args.base.rstrip('/') if args.base else None,output); results.append(result); print(json.dumps(result),flush=True)
             finally: await browser.close()
     if not all(r.get('passed') for r in results): raise SystemExit(1)
 

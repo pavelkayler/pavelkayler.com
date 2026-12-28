@@ -1,5 +1,5 @@
 import { ResourceQueue } from './resourceQueue'
-export interface ImageSpec { src: string; srcSet?: string; sizes?: string }
+export interface ImageSpec { src: string; srcSet?: string; sizes?: string; maxDpr?: number }
 export const resources = new ResourceQueue()
 export const resolveAsset = (value: string) => value.replaceAll('__BASE__', import.meta.env.BASE_URL)
 const canonical = (value: string) => {
@@ -38,7 +38,7 @@ export function imageUrl(spec: ImageSpec) {
     slot = Number(match[2]) * (match[3] === 'vw' ? window.innerWidth / 100 : 1)
     break
   }
-  const pixels = slot * (window.devicePixelRatio || 1)
+  const pixels = slot * Math.min(window.devicePixelRatio || 1, spec.maxDpr ?? Infinity)
   return (candidates.find(item => item.width >= pixels) || candidates[candidates.length - 1]).url
 }
 let viewportRevision = 0

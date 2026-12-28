@@ -10,8 +10,9 @@ genuine first-screen errors; the timer does not silently report failed resources
 ready.
 
 During startup, lazy images hold their URL in data-deferred-src so the browser's
-lookahead cannot compete with the cover. The viewport check assigns visible URLs,
-then React waits for the lookahead observer before assigning the remaining URLs.
+lookahead cannot compete with the cover. The viewport check assigns visible URLs.
+As the cover appears, the first pair of Home photographs starts at high priority.
+The lookahead observer assigns the remaining URLs.
 Browsers without IntersectionObserver fall back to native lazy loading.
 The responsive selector uses the real pixel width encoded in
 maintained filenames (for example 640x912) instead of the old Wfolio layout descriptors
@@ -20,6 +21,12 @@ One shared IntersectionObserver per scroll container promotes images to eager
 within two container heights below the viewport. Root margins update on resize.
 The photo wrappers reserve their column width and aspect ratio before download.
 Desktop gallery tiles target 320 CSS pixels so 2x displays use the 640px previews.
+
+On Home, the feed picks the smallest file covering the CSS column width, even on
+high-density screens. The cover and PhotoSwipe still use the full responsive set.
+The production Home document includes small WebP backgrounds for all eight photo
+placeholders. They remain visible until the corresponding preview decodes.
+The slider stops scheduling new slides when less than half the cover is visible.
 
 After entry, only route code warms automatically for other sections (two speculative
 queue slots). Hover, focus or pointer-down can request a destination's first screen.

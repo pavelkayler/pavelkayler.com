@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import os
+import re
+from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -150,6 +153,31 @@ def optimize_previews() -> None:
     )
 
 
+def inline_home_placeholders() -> None:
+    # Keep the tiny first paint of each photo in the Home document. It can
+    # appear on a jump to any row without a network request or an extra <img>.
+    rules = []
+    for path in sorted(ROOT.glob("home/home-photo-*-640x*.jpg")):
+        stem = re.fullmatch(r"(home-photo-\d+)-640x\d+", path.stem)
+        if not stem:
+            continue
+        with Image.open(path.relative_to(DIST)) as source:
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((144, 216), Image.Resampling.LANCZOS)
+            data = BytesIO()
+            image.save(data, format="WEBP", quality=55)
+        encoded = b64encode(data.getvalue()).decode("ascii")
+        rules.append(
+            f'.home-gallery-link[href*="/{stem[1]}-"] .placeholder'
+            f'{{background-image:url(data:image/webp;base64,{encoded});background-size:cover}}'
+        )
+    index = DIST / "index.html"
+    html = index.read_text("utf-8")
+    style = '<style id="home-placeholders">' + "".join(rules) + "</style>"
+    index.write_text(html.replace("</head>", style + "</head>", 1), "utf-8")
+    print(f"Inlined {len(rules)} Home placeholders ({len(style)} HTML bytes).")
+
+
 def main() -> None:
     if not ROOT.is_dir():
         raise SystemExit(f"Production image directory not found: {ROOT}")
@@ -200,6 +228,7 @@ def main() -> None:
         print("No production JPEG files need optimization.")
 
     optimize_previews()
+    inline_home_placeholders()
 
 
 if __name__ == "__main__":

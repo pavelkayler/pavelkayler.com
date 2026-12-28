@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
+import { getInitialPhase, subscribeInitialPhase } from '../app/siteLoading'
 import { homeContent } from '../content/pages/home'
 import type { StructuredImage as ImageData } from '../content/types'
 import { prefetchRoute } from '../app/prefetch'
@@ -27,6 +29,7 @@ function fullscreenImage(image: ImageData) {
 export function HomePage() {
   usePageMeta('home')
   const galleryRef = useHomePhotoGallery()
+  const phase = useSyncExternalStore(subscribeInitialPhase, getInitialPhase)
 
   return (
     <div className="react-route native-react-page">
@@ -52,9 +55,13 @@ export function HomePage() {
                           aria-label="Открыть фотографию"
                           style={{ display: 'block', width: '100%', cursor: 'zoom-in' }}
                         >
+                          {/* Start the first pair as the cover fades in. The feed only needs
+                              column-width previews. PhotoSwipe keeps the full srcset. */}
                           <StructuredImage
                             image={column.image}
-                            loading="lazy"
+                            maxDpr={1}
+                            loading={rowIndex === 0 && phase !== 'loading' ? 'eager' : 'lazy'}
+                            fetchPriority={rowIndex === 0 ? 'high' : 'auto'}
                             sizes={row.columns.length > 1
                               ? '(max-width: 768px) 100vw, (max-width: 1100px) 50vw, 530px'
                               : '(max-width: 1100px) 100vw, 1100px'}
