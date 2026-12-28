@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getInitialPhase, subscribeInitialPhase } from '../app/siteLoading'
 import { imageUrl, requestImage, subscribeViewport, viewportSnapshot } from '../app/imageResources'
 import type { HomeContent } from '../content/types'
-import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { useCoverPlayback } from '../hooks/useCoverPlayback'
 import { LogoSpacer } from './LogoSpacer'
 import { SiteLogo } from './SiteLogo'
 import { StructuredImage } from './StructuredImage'
@@ -12,7 +12,7 @@ export function HomeSlider({ cover }: { cover: HomeContent['cover'] }) {
   const coverRef = useRef<HTMLDivElement>(null)
   const [inView, setInView] = useState(true)
   const [warmed, setWarmed] = useState(() => new Set([0]))
-  const reducedMotion = usePrefersReducedMotion()
+  const { paused, onClick } = useCoverPlayback()
   const phase = useSyncExternalStore(subscribeInitialPhase, getInitialPhase)
   const viewport = useSyncExternalStore(subscribeViewport, viewportSnapshot)
   useEffect(() => {
@@ -26,7 +26,7 @@ export function HomeSlider({ cover }: { cover: HomeContent['cover'] }) {
     return () => observer.disconnect()
   }, [])
   useEffect(() => {
-    if (!inView || phase === 'loading' || reducedMotion || cover.slides.length < 2) return
+    if (!inView || phase === 'loading' || paused || cover.slides.length < 2) return
     let cancelled = false
     const next = (active + 1) % cover.slides.length
     let pending: Promise<boolean> | null = null
@@ -54,18 +54,18 @@ export function HomeSlider({ cover }: { cover: HomeContent['cover'] }) {
       window.clearTimeout(warmTimer)
       window.clearTimeout(advanceTimer)
     }
-  }, [active, cover.delay, cover.slides, reducedMotion, phase, viewport, inView])
+  }, [active, cover.delay, cover.slides, paused, phase, viewport, inView])
   const scrollDown = () => document.getElementById('home-main')?.scrollIntoView({
-    behavior: reducedMotion ? 'auto' : 'smooth', block: 'start',
+    behavior: paused ? 'auto' : 'smooth', block: 'start',
   })
   return (
-    <div ref={coverRef} className="cover -center js-cover -fullscreen">
+    <div ref={coverRef} className="cover -center js-cover -fullscreen" onClick={onClick}>
       <div className="slider js-slider -overlay native-home-slider" data-delay={cover.delay} data-mode="fill">
         <div className="slider-viewport js-slider-viewport"><div className="slides js-slides">
           {cover.slides.map((slide, index) => (
             <div className="slide js-slide" key={slide.src} aria-hidden={index !== active}
               style={{ display: 'block', visibility: 'visible', opacity: index === active ? 1 : 0,
-                zIndex: index === active ? 2 : 1, transition: reducedMotion ? 'none' : 'opacity 800ms ease',
+                zIndex: index === active ? 2 : 1, transition: paused ? 'none' : 'opacity 800ms ease',
                 pointerEvents: index === active ? 'auto' : 'none' }}>
               {warmed.has(index) && <StructuredImage image={slide} sizes="100vw" loading="eager"
                 fetchPriority={index === 0 ? 'high' : 'low'} />}

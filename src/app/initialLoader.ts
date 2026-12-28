@@ -78,6 +78,6 @@ export async function dismissInitialLoader() {
     document.documentElement.removeAttribute('data-site-loading')
     finishInitialLoading(completed ? 'ready' : 'degraded')
     loader.classList.add('is-hidden')
-    window.setTimeout(() => loader.remove(), 440)
+    window.setTimeout(() => loader.remove(), 180)
   }
 }

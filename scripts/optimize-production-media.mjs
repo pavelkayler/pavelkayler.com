@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readdir, rename, stat, unlink } from 'node:fs/promises'
+import { mkdir, readdir, rename, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
@@ -66,6 +66,20 @@ for (const { file, size: beforeBytes } of candidates) {
   const relative = path.relative(ROOT, file)
   console.log(`Optimizing cover video: ${relative}`)
   console.log(`Before: ${(beforeBytes / 1024 / 1024).toFixed(1)} MiB; ${JSON.stringify(before)}`)
+
+  // Encode both outputs directly from the source, preserving the full loop.
+  if (path.basename(file) === 'projects-cover.mp4') {
+    const mobileDir = path.join(path.dirname(file), 'mobile')
+    await mkdir(mobileDir, { recursive: true })
+    const mobile = path.join(mobileDir, path.basename(file))
+    run('ffmpeg', [
+      '-y', '-i', file, '-map', '0:v:0', '-an',
+      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', '24',
+      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-map_metadata', '-1', mobile,
+    ])
+    console.log('Mobile cover:', probeVideo(mobile))
+  }
 
   try {
     run('ffmpeg', [

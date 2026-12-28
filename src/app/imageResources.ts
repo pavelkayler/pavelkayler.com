@@ -2,6 +2,18 @@ import { ResourceQueue } from './resourceQueue'
 export interface ImageSpec { src: string; srcSet?: string; sizes?: string; maxDpr?: number }
 export const resources = new ResourceQueue()
 export const resolveAsset = (value: string) => value.replaceAll('__BASE__', import.meta.env.BASE_URL)
+// Production supplies only the crops that saved bytes. Pick the same source
+// resolution as the wide slide before substituting its portrait counterpart.
+const phoneCovers: { media: string; files: Record<string, string> } | null = JSON.parse(
+  document.getElementById('phone-covers')?.textContent || 'null',
+)
+const phoneViewport = phoneCovers && window.matchMedia(phoneCovers.media)
+function coverVariant(url: string) {
+  if (!phoneViewport?.matches || !url.includes('/home/hero-slide-')) return url
+  const start = url.lastIndexOf('/') + 1
+  const file = phoneCovers?.files[url.slice(start)]
+  return file ? url.slice(0, start) + 'phone/' + file : url
+}
 const canonical = (value: string) => {
   const url = new URL(value, location.href)
   return url.origin === location.origin ? url.pathname + url.search : url.href
@@ -39,7 +51,7 @@ export function imageUrl(spec: ImageSpec) {
     break
   }
   const pixels = slot * Math.min(window.devicePixelRatio || 1, spec.maxDpr ?? Infinity)
-  return (candidates.find(item => item.width >= pixels) || candidates[candidates.length - 1]).url
+  return coverVariant((candidates.find(item => item.width >= pixels) || candidates[candidates.length - 1]).url)
 }
 let viewportRevision = 0
 const viewportListeners = new Set<() => void>()

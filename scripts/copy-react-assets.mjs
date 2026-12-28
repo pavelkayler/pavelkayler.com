@@ -6,6 +6,9 @@ import { load } from 'cheerio'
 import { homeContent } from '../src/content/pages/home.ts'
 import { worksContent } from '../src/content/pages/works.ts'
 import { contactsContent } from '../src/content/pages/contacts.ts'
+import { siteLogo } from '../src/content/site.ts'
+import { album as portraits } from '../src/content/pages/portraits.ts'
+import { album as projects } from '../src/content/pages/projects.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(ROOT, 'dist')
@@ -167,7 +170,25 @@ function renderSeoShell(shell, page) {
   setCanonical($, canonical)
 
   const base = (process.env.VITE_BASE_PATH || '/').replace(/\/?$/, '/')
+  const entry = $('script[type="module"][src]').attr('src')
+  const assets = entry.slice(0, entry.lastIndexOf('/') + 1)
+  const preloadImage = src => $('<link rel="preload" as="image" fetchpriority="high">')
+    .attr('href', src.replace('__BASE__', base)).appendTo('head')
+  const languages = page.path === '/works' || page.path === '/contacts' ? ['latin', 'cyrillic'] : ['latin']
+  for (const language of languages) {
+    for (const weight of [400, 700]) {
+      $('<link rel="preload" as="font" type="font/woff2" crossorigin>')
+        .attr('href', base + 'assets/fonts/oswald/oswald-' + weight + '-' + language + '.woff2')
+        .appendTo('head')
+    }
+  }
+  if (page.path !== '/') {
+    const route = page.key[0].toUpperCase() + page.key.slice(1) + 'Page'
+    $('<link rel="modulepreload">').attr('href', assets + route + '.js').appendTo('head')
+    $('<link rel="preload" as="style">').attr('href', assets + route + '.css').appendTo('head')
+  }
   if (page.path === '/') {
+    preloadImage(siteLogo.src)
     // Let the HTML scanner start the same responsive cover before React runs.
     // The production WebP pass rewrites these URLs together with the JS bundle.
     $('<link rel="preload" as="image" imagesizes="100vw" fetchpriority="high">')
@@ -175,11 +196,6 @@ function renderSeoShell(shell, page) {
       .insertAfter('meta[name="viewport"]')
   } else if (page.path === '/works' || page.path === '/contacts') {
     const works = page.path === '/works'
-    const route = works ? 'WorksPage' : 'ContactsPage'
-    const entry = $('script[type="module"][src]').attr('src')
-    const assets = entry.slice(0, entry.lastIndexOf('/') + 1)
-    $('<link rel="modulepreload">').attr('href', assets + route + '.js').appendTo('head')
-    $('<link rel="preload" as="style">').attr('href', assets + route + '.css').appendTo('head')
 
     // Match the DPR cap in loading-plan.ts. Leave larger layouts to the
     // responsive selector instead of fetching two sizes of the same photo.
@@ -196,6 +212,10 @@ function renderSeoShell(shell, page) {
         .attr('fetchpriority', index === 0 ? 'high' : 'auto')
         .appendTo('head')
     })
+  } else {
+    $('<link rel="modulepreload">').attr('href', assets + 'GalleryPage.js').appendTo('head')
+    const poster = { '/portraits': portraits.cover.poster, '/projects': projects.cover.poster }[page.path]
+    if (poster) preloadImage(poster)
   }
 
   setMeta($, 'name', 'description', page.description)
