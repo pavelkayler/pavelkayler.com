@@ -148,12 +148,14 @@ async def exercise(browser, name, mobile, output, base=None):
         # must not create image tasks for another route.
         assert all('/media/images/home/' in task['id'] for task in background_images), background_images
         result['remaining_native_lazy_home_images'] = await page.locator('#home-main .picture-section img[loading=lazy]').count()
-        result['checks'].append('Home warms only its own slider; unrelated routes stay code-only until intent')
+        result['checks'].append('Home warms its own slider and skips image requests for other routes')
 
         for route in ('portraits','projects','brands'):
             if urlsplit(page.url).path.rstrip('/') != '/works':
                 await page.locator('.menu-list a', has_text='WORKS').click()
             await page.locator('.works-route').wait_for()
+            if route == 'portraits':
+                await check_menu_photos(page, '.works-route .listing-link img', 3)
             await page.locator(f'.works-route a.listing-link[href$="/{route}"]').click()
             await page.wait_for_url(re.compile(rf'/{route}/?$'))
             gallery = page.locator('.album-masonry')
@@ -220,6 +222,8 @@ async def exercise(browser, name, mobile, output, base=None):
             await page.go_back(); await page.locator('.works-route').wait_for()
             result['checks'].append(f'{route}: progressive mount, ahead loading, tail, viewer and Back')
         await page.locator('.menu-list a',has_text='CONTACTS').click()
+        await check_menu_photos(page, '.contacts-photo img', 1)
+        result['checks'].append('Works and Contacts have individual previews and 640px photos')
         await page.wait_for_function(VISIBLE)
         await page.locator('.menu-list a',has_text='HOME').click()
         await page.locator('#home-main').wait_for()
@@ -265,6 +269,18 @@ async def recovery(browser, output):
     finally:
         await context.close(); server.close()
     return result
+
+async def check_menu_photos(page, selector, expected):
+    images = page.locator(selector)
+    await images.first.wait_for()
+    sizes, backgrounds = await images.evaluate_all("""async imgs => {
+      await Promise.all(imgs.map(img => img.decode()));
+      const previews = imgs.map(img => getComputedStyle(img.previousElementSibling).backgroundImage);
+      return [imgs.map(img => img.naturalWidth),
+              new Set(previews.filter(url => url.includes('data:image/webp'))).size];
+    }""")
+    assert sizes == [640] * expected and backgrounds == expected, (selector, sizes, backgrounds)
+
 
 async def home_scroll(browser, base, output):
     """Jump below the cover on a cold phone before the next slide can start."""

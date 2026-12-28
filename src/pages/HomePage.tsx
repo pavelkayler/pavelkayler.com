@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { getInitialPhase, subscribeInitialPhase } from '../app/siteLoading'
 import { homeContent } from '../content/pages/home'
+import { WORKS_IMAGE } from '../content/loading-plan'
 import type { StructuredImage as ImageData } from '../content/types'
 import { prefetchRoute } from '../app/prefetch'
 import { HomeSlider } from '../components/HomeSlider'
@@ -90,7 +91,7 @@ export function HomePage() {
                   return (
                     <div className="listing-item js-listing-item" key={card.to}>
                       <Link className="listing-link" to={card.to} onPointerEnter={warm} onFocus={warm} onPointerDown={demand}>
-                        <StructuredImage image={card.image} loading="lazy" sizes="(max-width: 768px) 100vw, 33vw" />
+                        <StructuredImage image={card.image} loading="lazy" {...WORKS_IMAGE} />
                         <div className="listing-caption"><div className="listing-title"><span>{card.title}</span></div></div>
                       </Link>
                     </div>

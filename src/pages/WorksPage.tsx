@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { worksContent } from '../content/pages/works'
+import { WORKS_IMAGE } from '../content/loading-plan'
 import { prefetchRoute } from '../app/prefetch'
 import { LogoSpacer } from '../components/LogoSpacer'
 import { StructuredImage } from '../components/StructuredImage'
 import { usePageMeta } from '../hooks/usePageMeta'
+import '../styles/works-images.css'
 
 export function WorksPage() {
   usePageMeta('works')
@@ -17,13 +19,14 @@ export function WorksPage() {
         <div className="sections-container -small-pad-before -small-pad-after -full-width -visible">
           <div className="sections-container-inner"><div className="section-container">
             <div className="listing js-listing" data-format="portrait" data-hover="underline">
-              {worksContent.cards.map((card) => {
+              {worksContent.cards.map((card, index) => {
                 const warm = () => prefetchRoute(card.to, 5)
                 const demand = () => prefetchRoute(card.to, 0)
                 return (
                   <div className="listing-item js-listing-item" key={card.to}>
                     <Link className="listing-link" to={card.to} onPointerEnter={warm} onFocus={warm} onPointerDown={demand}>
-                      <StructuredImage image={card.image} loading="eager" sizes="(max-width: 768px) 100vw, 33vw" />
+                      <StructuredImage image={card.image} {...WORKS_IMAGE} loading="eager"
+                        fetchPriority={index === 0 ? 'high' : 'auto'} />
                       <div className="listing-caption"><div className="listing-title"><span>{card.title}</span></div></div>
                     </Link>
                   </div>

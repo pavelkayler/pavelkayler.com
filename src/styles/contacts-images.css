@@ -1,0 +1,4 @@
+/* The production build adds the portrait as a small WebP background. */
+.contacts-photo .placeholder {
+  background-size: cover;
+}

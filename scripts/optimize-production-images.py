@@ -181,6 +181,29 @@ def inline_home_placeholders() -> None:
     print(f"Inlined {len(rules)} Home placeholders ({len(style)} HTML bytes).")
 
 
+def inline_menu_placeholders() -> None:
+    # Keep these small backgrounds with the route, including in-app navigation.
+    for route, pattern in (("Works", "navigation/*-category-card-640x*.jpg"),
+                           ("Contacts", "contacts/photographer-portrait-640x*.jpg")):
+        stylesheet, = (DIST / "_app").glob(f"*/{route}Page.css")
+        rules = []
+        for path in sorted(ROOT.glob(pattern)):
+            if route == "Works":
+                album = path.name.split("-category-card-")[0]
+                selector = f'.works-route .listing-link[href$="/{album}"]'
+            else:
+                selector = ".contacts-photo"
+            with Image.open(path.relative_to(DIST)) as source:
+                encoded = placeholder(ImageOps.exif_transpose(source), (144, 216), 55)
+            rules.append(
+                f'{selector} .placeholder'
+                f'{{background-image:url(data:image/webp;base64,{encoded})}}'
+            )
+        with stylesheet.open("a", encoding="utf-8") as handle:
+            handle.writelines(rules)
+        print(f"Inlined {len(rules)} {route} placeholders ({sum(map(len, rules))} CSS bytes).")
+
+
 def optimize_albums() -> None:
     # Each lazy route imports its own CSS, so the first frame of any row is
     # available on entry without fetching the other albums or individual tiles.
@@ -270,6 +293,7 @@ def main() -> None:
 
     optimize_previews()
     inline_home_placeholders()
+    inline_menu_placeholders()
     optimize_albums()
 
 

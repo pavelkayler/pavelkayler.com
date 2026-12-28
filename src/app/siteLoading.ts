@@ -64,7 +64,7 @@ export function prepareStartup(path: string, retry = false): ResourceWork {
   return result
 }
 
-/** Warm only the small route module. Background warm-up must never touch photographs. */
+/** Warm a small route module and its styles without requesting image files. */
 export function prepareCode(path: string, priority = 40) {
   path = normalizeRoute(path)
   if (!allRoutes.includes(path)) return

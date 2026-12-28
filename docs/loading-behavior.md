@@ -32,6 +32,14 @@ The production Home document includes small WebP backgrounds for all eight photo
 placeholders. They remain visible until the corresponding preview decodes.
 The slider stops scheduling new slides when less than half the cover is visible.
 
+On Works and Contacts, the HTML shell starts the page module, its stylesheet and
+the 640px photos early at matching viewport widths. Larger layouts let the
+responsive selector choose the file. The menu, initial loader and rendered
+photos use the same size rules and cap pixel density at 1x. The same Works cards
+on Home reuse these files. Each page carries tiny WebP backgrounds in its own
+stylesheet. On mobile, Works waits only for the first card and any other cards
+visible during the final viewport check.
+
 After entry, only routes without album backgrounds warm automatically (two speculative
 queue slots). Hover, focus or pointer-down can request a destination's first screen.
 Save-Data/2G disables automatic speculation. There is no

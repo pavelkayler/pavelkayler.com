@@ -7,7 +7,7 @@ export function prefetchRoute(path: string, priority = 5) {
   if (getInitialPhase() !== 'loading') prepareScreen(path, priority)
 }
 let scheduled = false
-/** Quietly warm only route JavaScript. Never spend background bandwidth/CPU decoding other pages' photos. */
+/** Warm small route modules and their styles without fetching the full photographs. */
 export function scheduleSiteWarmup(path: string) {
   if (scheduled) return
   scheduled = true

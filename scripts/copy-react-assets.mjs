@@ -4,6 +4,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from 'cheerio'
 import { homeContent } from '../src/content/pages/home.ts'
+import { worksContent } from '../src/content/pages/works.ts'
+import { contactsContent } from '../src/content/pages/contacts.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = path.join(ROOT, 'dist')
@@ -164,13 +166,36 @@ function renderSeoShell(shell, page) {
   $('title').text(page.title)
   setCanonical($, canonical)
 
+  const base = (process.env.VITE_BASE_PATH || '/').replace(/\/?$/, '/')
   if (page.path === '/') {
     // Let the HTML scanner start the same responsive cover before React runs.
     // The production WebP pass rewrites these URLs together with the JS bundle.
-    const base = (process.env.VITE_BASE_PATH || '/').replace(/\/?$/, '/')
     $('<link rel="preload" as="image" imagesizes="100vw" fetchpriority="high">')
       .attr('imagesrcset', homeContent.cover.slides[0].srcSet.replaceAll('__BASE__', base))
       .insertAfter('meta[name="viewport"]')
+  } else if (page.path === '/works' || page.path === '/contacts') {
+    const works = page.path === '/works'
+    const route = works ? 'WorksPage' : 'ContactsPage'
+    const entry = $('script[type="module"][src]').attr('src')
+    const assets = entry.slice(0, entry.lastIndexOf('/') + 1)
+    $('<link rel="modulepreload">').attr('href', assets + route + '.js').appendTo('head')
+    $('<link rel="preload" as="style">').attr('href', assets + route + '.css').appendTo('head')
+
+    // Match the DPR cap in loading-plan.ts. Leave larger layouts to the
+    // responsive selector instead of fetching two sizes of the same photo.
+    const media = works
+      ? '(max-width: 1920px)'
+      : '(max-width: 640px), (min-width: 769px)'
+    const images = works ? worksContent.cards.map(card => card.image) : [contactsContent.image]
+    images.forEach((image, index) => {
+      const source = image.srcSet.split(',').find(part => part.includes('-640x'))
+      if (!source) throw new Error('Missing 640px preview for ' + image.src)
+      $('<link rel="preload" as="image">')
+        .attr('href', source.trim().split(/\s+/)[0].replace('__BASE__', base))
+        .attr('media', media)
+        .attr('fetchpriority', index === 0 ? 'high' : 'auto')
+        .appendTo('head')
+    })
   }
 
   setMeta($, 'name', 'description', page.description)
