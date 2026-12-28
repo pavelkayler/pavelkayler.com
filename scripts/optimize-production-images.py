@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -12,11 +13,10 @@ ROOT = DIST / "media/images"
 MIN_BYTES = 512 * 1024
 MAX_EDGE = 4096
 JPEG_QUALITY = 89
-WEBP_QUALITY = 86
-WEBP_METHOD = 6
+WEBP_QUALITY = 80
+WEBP_METHOD = 4
 MIN_SAVINGS_RATIO = 0.05
 TEXT_SUFFIXES = {".js", ".html", ".css", ".json"}
-HERO_GLOB = "home/hero-slide-01-*.png"
 
 
 def mib(value: int) -> str:
@@ -72,7 +72,9 @@ def make_webp(path: Path) -> tuple[Path | None, int, int]:
     before = path.stat().st_size
     output = path.with_suffix(".webp")
 
-    with Image.open(path) as source:
+    # Compare against the shipped JPEG, but encode from the original to avoid
+    # passing the photograph through two successive lossy compression steps.
+    with Image.open(path.relative_to(DIST)) as source:
         image = ImageOps.exif_transpose(source)
         if image.mode not in {"RGB", "RGBA"}:
             image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
@@ -87,7 +89,7 @@ def make_webp(path: Path) -> tuple[Path | None, int, int]:
         image.save(output, **save_options)
 
     after = output.stat().st_size
-    if after >= before:
+    if after >= before * (1 - MIN_SAVINGS_RATIO):
         output.unlink(missing_ok=True)
         return None, before, before
     return output, before, after
@@ -110,22 +112,28 @@ def replace_production_references(replacements: dict[str, str]) -> dict[str, int
     return hits
 
 
-def optimize_hero() -> None:
+def optimize_previews() -> None:
     replacements: dict[str, str] = {}
     total_before = 0
     total_after = 0
 
-    for source in sorted(ROOT.glob(HERO_GLOB)):
-        output, before, after = make_webp(source)
-        total_before += before
-        total_after += after
-        if output is None:
-            print(f"Keeping PNG reference because WebP was not smaller: {source.relative_to(DIST)}")
-            continue
-        source_relative = source.relative_to(DIST).as_posix()
-        output_relative = output.relative_to(DIST).as_posix()
-        replacements[source_relative] = output_relative
-        print(f"Hero WebP: {source_relative}: {mib(before)} -> {mib(after)}")
+    # Leave large zoom JPEGs, branding and social metadata alone.
+    sources = sorted(
+        p for p in ROOT.rglob("*")
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+        and p.parent.name not in {"branding", "social"}
+        and (
+            p.name.startswith("hero-slide-") or "-cover-poster-" in p.name
+            or p.parent.name in {"navigation", "contacts"}
+            or "-640x" in p.name or "-1280x" in p.name
+        )
+    )
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for source, (output, before, after) in zip(sources, pool.map(make_webp, sources)):
+            total_before += before
+            total_after += after
+            if output is not None:
+                replacements[source.relative_to(DIST).as_posix()] = output.relative_to(DIST).as_posix()
 
     if not replacements:
         return
@@ -133,11 +141,11 @@ def optimize_hero() -> None:
     hits = replace_production_references(replacements)
     missing = [source for source, count in hits.items() if count == 0]
     if missing:
-        raise SystemExit(f"Generated hero WebP was not wired into production bundle: {', '.join(missing)}")
+        raise SystemExit(f"Missing production preview references: {', '.join(missing)}")
 
     saved = total_before - total_after
     print(
-        f"Production hero WebP enabled for {len(replacements)} variants; "
+        f"Production WebP enabled for {len(replacements)} previews; "
         f"candidate bytes={mib(total_before)} -> {mib(total_after)}, saved={mib(saved)}."
     )
 
@@ -191,7 +199,7 @@ def main() -> None:
     else:
         print("No production JPEG files need optimization.")
 
-    optimize_hero()
+    optimize_previews()
 
 
 if __name__ == "__main__":

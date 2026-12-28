@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { requestImage } from '../app/imageResources'
 
 type LightboxInstance = {
   init: () => void
@@ -60,7 +59,6 @@ export function useHomePhotoGallery() {
       if (!(event.target instanceof Element)) return
       const anchor = event.target.closest(PHOTO_SELECTOR)
       if (!(anchor instanceof HTMLAnchorElement) || !gallery.contains(anchor)) return
-      void requestImage(anchor.href, 0).catch(() => undefined)
       if (lightbox) return
       const links = Array.from(gallery.querySelectorAll<HTMLAnchorElement>(PHOTO_SELECTOR))
       const index = links.indexOf(anchor)

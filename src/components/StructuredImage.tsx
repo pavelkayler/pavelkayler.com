@@ -20,9 +20,10 @@ export function StructuredImage({ image, sizes, loading = 'lazy', fetchPriority 
   const phase = useSyncExternalStore(subscribeInitialPhase, getInitialPhase)
   const viewport = useSyncExternalStore(subscribeViewport, viewportSnapshot)
   const src = imageUrl({ ...image, sizes })
-  // Native lazy loading may fetch several screens ahead, even behind the loader.
-  // The final viewport check starts visible images, then entry restores native loading.
-  const deferred = phase === 'loading' && loading === 'lazy'
+  // Keep distant URLs out of the browser's own lookahead while Masonry adds
+  // rows. The startup viewport check can still promote any visible image.
+  const deferred = loading === 'lazy' && !near &&
+    (phase === 'loading' || typeof IntersectionObserver !== 'undefined')
   const prepared = imageIsPrepared(src) && failedSrc !== src
   const shown = prepared || displayedSrc === src
   const reveal = () => {
@@ -42,10 +43,10 @@ export function StructuredImage({ image, sizes, loading = 'lazy', fetchPriority 
   }, [src, prepared])
   useLayoutEffect(() => {
     const element = containerRef.current
-    if (!element || deferred || loading === 'eager' || near) return
+    if (!element || phase === 'loading' || loading === 'eager' || near) return
     // Unlocking the startup mask can turn BODY into the real mobile scrollport.
     return observeAhead(element, () => setNear(true))
-  }, [loading, near, deferred, viewport])
+  }, [loading, near, phase, viewport])
   return (
     <div ref={containerRef} className={`lazy-image js-lazy-image${shown ? ' is-loaded is-prepared' : ''}`}
       data-role="lazy-image" data-width={image.width} data-height={image.height} data-aspect={image.aspect}

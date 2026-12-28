@@ -111,6 +111,11 @@ async def exercise(browser, name, mobile, output, base=None):
             result['checks'].append('One cover request, no offscreen photos during startup, icons do not block entry')
             result['checks'].append('Held first hero keeps startup visible; other slider frames do not load behind it')
         await ready(page)
+        assert await page.locator('.native-home-slider img').first.evaluate("""img => {
+            const cover = img.closest('.cover').getBoundingClientRect()
+            const rect = img.getBoundingClientRect()
+            return rect.width >= cover.width - 1 && rect.height >= cover.height - 1
+        }"""), 'The loaded slide leaves part of the cover empty'
         result['ready_seconds_in_test'] = round(time.monotonic()-before, 3)
         snapshot = await page.evaluate('window.__portfolioLoading')
         assert snapshot['policy'] == 'intent-first-screens', snapshot['policy']
@@ -125,6 +130,13 @@ async def exercise(browser, name, mobile, output, base=None):
             assert result['critical_image_file_bytes'] < 12_000_000, 'First-screen image budget exceeded'
         await page.screenshot(path=str(output/f'{name}-home-ready.png'), animations='disabled')
         await page.wait_for_timeout(2500)
+        home_photos = page.locator('#home-main .picture-section img')
+        assert await home_photos.evaluate_all("""imgs => imgs.length === 8 && imgs.every(img => {
+            const rect = img.parentElement.getBoundingClientRect()
+            return rect.width > 100 && rect.height > 50
+        })"""), 'Collapsed photo placeholders would pull the whole homepage into the viewport'
+        assert not any('/home-photo-08-' in url for _,_,url in requests), 'Distant homepage photo loaded before scroll'
+        result['checks'].append('Home photos reserve space and the last photo stays deferred')
         portrait_tail = re.search(r'(portraits-photo-\d+)', content('portraits')['photos'][-1]['image']['src'])[1]
         assert not any(portrait_tail in url for _,_,url in requests), 'Offscreen album tail was speculatively downloaded'
         assert not any('/media/video/' in url for _,_,url in requests), 'Home background preloaded whole videos'
@@ -156,6 +168,7 @@ async def exercise(browser, name, mobile, output, base=None):
             result.setdefault('progressive_mount', []).append({'route':route,'initial':initial_count,'total':count})
             if route == 'portraits':
                 assert await page.locator('.album-masonry .piece img').last.get_attribute('loading') == 'lazy'
+                assert await page.locator('.album-masonry .piece img').last.get_attribute('src') is None
                 assert not any(portrait_tail in url for _,_,url in requests), 'Last Portraits photo requested before approaching it'
             scroller = await page.evaluate_handle(SCROLLER)
             result.setdefault('scroll_roots', []).append(await scroller.evaluate('(e)=>({tag:e.tagName,id:e.id,height:e.clientHeight,scrollHeight:e.scrollHeight,scrollTop:e.scrollTop,overflow:getComputedStyle(e).overflowY})'))
