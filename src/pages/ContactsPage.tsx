@@ -1,7 +1,9 @@
 import { contactsContent } from '../content/pages/contacts'
+import { CONTACT_IMAGE } from '../content/loading-plan'
 import { LogoSpacer } from '../components/LogoSpacer'
 import { StructuredImage } from '../components/StructuredImage'
 import { usePageMeta } from '../hooks/usePageMeta'
+import '../styles/contacts-images.css'
 
 export function ContactsPage() {
   usePageMeta('contacts')
@@ -16,7 +18,7 @@ export function ContactsPage() {
             <div className="col-sm-12 col-md-4" />
             <div className="col-sm-12 col-md-4">
               <section className="section-container picture-section contacts-photo -default -square">
-                <StructuredImage image={contactsContent.image} sizes="(max-width: 768px) 100vw, 33vw" loading="eager" fetchPriority="high" />
+                <StructuredImage image={contactsContent.image} {...CONTACT_IMAGE} loading="eager" fetchPriority="high" />
               </section>
             </div>
             <div className="col-sm-12 col-md-4" />

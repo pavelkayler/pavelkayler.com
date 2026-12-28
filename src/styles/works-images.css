@@ -1,0 +1,4 @@
+/* Individual WebP backgrounds are appended during production optimization. */
+.works-route .listing-link .placeholder {
+  background-size: cover;
+}
